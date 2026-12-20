@@ -14,18 +14,6 @@
    "order": 1797746300472
   },
   {
-   "id": "wmxvgikcy",
-   "name": "Durov's Cap 3939",
-   "price": 539,
-   "cur": "USD",
-   "cat": "Другое",
-   "link": "https://t.me/nft/durovscap-3939",
-   "imgPath": "images/wmxvgijef-mxvgijef.jpg",
-   "bg": 1,
-   "order": 1797747618706,
-   "got": false
-  },
-  {
    "id": "wmxvjfk0h",
    "name": "Дорожка",
    "price": 800,
@@ -33,8 +21,8 @@
    "cat": "Гаджеты",
    "imgPath": "images/wmxvjfiil-mxvjfiil.jpg",
    "bg": 2,
-   "order": 1797752517137,
-   "got": false
+   "got": false,
+   "order": 1797752517137
   }
  ]
 }

@@ -24,6 +24,17 @@
    "bg": 1,
    "order": 1797747618706,
    "got": false
+  },
+  {
+   "id": "wmxvjfk0h",
+   "name": "Дорожка",
+   "price": 800,
+   "cur": "BYN",
+   "cat": "Гаджеты",
+   "imgPath": "images/wmxvjfiil-mxvjfiil.jpg",
+   "bg": 2,
+   "order": 1797752517137,
+   "got": false
   }
  ]
 }

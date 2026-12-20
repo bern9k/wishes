@@ -10,7 +10,19 @@
    "link": "https://vanille.by/fugazzi-nocologne?srsltid=AYCX9vJaXlJjFWelcaDS_oDUJ5VH2Il91Dq0HvU4G6Kd1UtPY14FmnbD",
    "imgPath": "images/wmxvfqa7r-mxvfqa7s.jpg",
    "bg": 0,
-   "order": 1797746300472,
+   "got": false,
+   "order": 1797746300472
+  },
+  {
+   "id": "wmxvgikcy",
+   "name": "Durov's Cap 3939",
+   "price": 539,
+   "cur": "USD",
+   "cat": "Другое",
+   "link": "https://t.me/nft/durovscap-3939",
+   "imgPath": "images/wmxvgijef-mxvgijef.jpg",
+   "bg": 1,
+   "order": 1797747618706,
    "got": false
   }
  ]

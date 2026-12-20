@@ -114,7 +114,7 @@ transition:transform .6s var(--out),box-shadow .4s var(--out),opacity .3s var(--
 .empty button{display:block;margin:16px auto 0;height:48px;padding:0 22px;border-radius:999px;background:var(--lime);color:#0b0b0c;font-weight:800}
 .ro .add,.ro .del{display:none}
 .foot{padding-block:0 40px;text-align:center}.foot button{color:var(--muted);font-size:14px;font-weight:700;padding:12px 16px;border-radius:999px;transition:color .2s var(--fade),background .2s var(--fade)}.foot button:hover{color:var(--ink);background:var(--tray)}
-.hint{margin:0;color:var(--muted);font-size:15px}.hint a{color:var(--lime)}ol.hint{padding-left:20px;display:grid;gap:4px}.ro .pic{cursor:default}.ro .gotb{pointer-events:none}
+.hint{margin:0;color:var(--muted);font-size:15px}.hint.err{color:var(--pink);font-weight:700}.setup{display:grid;gap:12px}.setup[hidden]{display:none}.lnk{justify-self:center;color:var(--muted);font-size:14px;font-weight:700;padding:8px 12px}.lnk:hover{color:var(--ink)}.lnk[hidden]{display:none}.hint a{color:var(--lime)}ol.hint{padding-left:20px;display:grid;gap:4px}.ro .pic{cursor:default}.ro .gotb{pointer-events:none}
 
 /* вход / выход */
 .in{animation:enter .6s var(--out) calc(var(--i,0)*55ms) backwards}
@@ -225,15 +225,20 @@ label.f{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--muted)}
 <dialog id="tokD">
  <form id="tokF" method="dialog">
   <h2>Вход для владельца</h2>
-  <p class="hint">Чтобы менять список с этого устройства, вставь ключ доступа GitHub. Он хранится только в этом браузере.</p>
-  <ol class="hint">
-   <li>Открой <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">новый ключ на GitHub</a></li>
-   <li>Repository access → Only select repositories → <b>wishes</b></li>
-   <li>Permissions → Contents → <b>Read and write</b></li>
-   <li>Нажми Generate token, скопируй и вставь сюда</li>
-  </ol>
-  <label class="f">Ключ<input id="tokIn" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+  <label class="f">Пароль<input id="pass" type="password" autocomplete="current-password" required></label>
+  <div id="setup" class="setup" hidden>
+   <p class="hint">Первый вход: один раз привяжи GitHub. Ключ зашифруется твоим паролем, и дальше на любом устройстве хватит одного пароля.</p>
+   <ol class="hint">
+    <li>Открой <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">новый ключ на GitHub</a></li>
+    <li>Repository access → Only select repositories → <b>wishes</b></li>
+    <li>Permissions → Contents → <b>Read and write</b></li>
+    <li>Нажми Generate token, скопируй и вставь сюда</li>
+   </ol>
+   <label class="f">Ключ GitHub<input id="tokIn" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+  </div>
+  <p class="hint err" id="tokMsg" hidden></p>
   <div class="acts"><button type="button" class="pill p0" id="tokX">Отмена</button><button type="submit" class="pill p1" id="tokOk">Войти</button></div>
+  <button type="button" class="lnk" id="reset">Сменить пароль или ключ</button>
  </form>
 </dialog>
 
@@ -536,20 +541,48 @@ async function connect(){
  prices();render();
 }
 
-/* вход владельца */
-const tokD=$('tokD');
-$('own').addEventListener('click',()=>{
+/* вход владельца: ключ GitHub лежит в репозитории зашифрованным (AES-GCM, ключ из пароля через PBKDF2) */
+const tokD=$('tokD'),enc=new TextEncoder();
+const toB=u=>{let b='';for(const x of u)b+=String.fromCharCode(x);return btoa(b)},fromB=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function keyFrom(pw,salt,iter){const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(t,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=600000;
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyFrom(pw,salt,iter),enc.encode(t)));return{v:1,iter,salt:toB(salt),iv:toB(iv),ct:toB(ct)}}
+async function unseal(o,pw){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB(o.iv)},await keyFrom(pw,fromB(o.salt),+o.iter||600000),fromB(o.ct));return new TextDecoder().decode(pt)}
+async function getOwner(){
+ try{const r=await fetch('owner.json?t='+Date.now(),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}
+ try{const r=await fetch(API+'owner.json',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});if(r.ok)return JSON.parse(unb64((await r.json()).content))}catch(e){}
+ return null;
+}
+const okTok=async v=>{const r=await fetch('https://api.github.com/repos/'+REPO,{cache:'no-store',headers:{Authorization:'Bearer '+v,Accept:'application/vnd.github+json'}});if(!r.ok)return false;const j=await r.json();return !j.permissions||!!j.permissions.push};
+let owner=null,setupMode=false;
+const msg=t=>{const m=$('tokMsg');m.textContent=t||'';m.hidden=!t};
+function setSetup(on){setupMode=on;$('setup').hidden=!on;$('reset').hidden=on||!owner;$('pass').autocomplete=on?'new-password':'current-password';$('tokOk').textContent=on?'Сохранить и войти':'Войти'}
+$('own').addEventListener('click',async()=>{
  if(cloud){try{localStorage.removeItem('wishlist.ghToken')}catch(e){}tok=null;cloud=null;document.body.classList.add('ro');$('own').textContent='Я владелец — редактировать';toast('Режим редактирования выключен');return}
- $('tokIn').value='';tokD.showModal();
+ $('pass').value='';$('tokIn').value='';msg('');owner=await getOwner();setSetup(!owner);tokD.showModal();
 });
+$('reset').addEventListener('click',()=>{setSetup(true);msg('Вставь ключ GitHub и придумай новый пароль')});
 $('tokX').addEventListener('click',()=>tokD.close());
 $('tokF').addEventListener('submit',async e=>{
- e.preventDefault();const v=$('tokIn').value.trim();if(!v)return;
- tok=v;const b=$('tokOk');b.disabled=true;b.textContent='Проверяю…';
- try{const r=await fetch('https://api.github.com/repos/'+REPO,{headers:{Authorization:'Bearer '+v,Accept:'application/vnd.github+json'}});if(!r.ok)throw 0;const j=await r.json();if(j.permissions&&!j.permissions.push)throw 0;
-  try{localStorage.setItem('wishlist.ghToken',v)}catch(x){}tokD.close();toast('Готово — можно редактировать');status='Загружаю список…';render();await connect();
- }catch(x){tok=null;toast('Ключ не подходит — проверь доступ к репозиторию wishes')}
- b.disabled=false;b.textContent='Войти';
+ e.preventDefault();const pw=$('pass').value;if(!pw)return;
+ const b=$('tokOk'),label=b.textContent;b.disabled=true;b.textContent='Проверяю…';msg('');
+ try{
+  let v;
+  if(setupMode){
+   v=$('tokIn').value.trim();
+   if(!v||!await okTok(v)){msg('Ключ не подходит — проверь доступ к репозиторию wishes и права Contents: Read and write');return}
+   tok=v;const sealed=JSON.stringify(await seal(v,pw),null,1);
+   let osha;try{osha=(await gh('owner.json')).sha}catch(x){if(x.status!==404)throw x}
+   await gh('owner.json',{method:'PUT',body:JSON.stringify({message:'Ключ владельца (зашифрован)',content:b64(sealed),...(osha?{sha:osha}:{})})});
+  }else{
+   try{v=await unseal(owner,pw)}catch(x){msg('Неверный пароль');return}
+   if(!await okTok(v)){msg('Сохранённый ключ GitHub больше не работает — нажми «Сменить пароль или ключ»');$('reset').hidden=false;return}
+   tok=v;
+  }
+  try{localStorage.setItem('wishlist.ghToken',tok)}catch(x){}
+  tokD.close();toast('Готово — можно редактировать');status='Загружаю список…';render();await connect();
+ }catch(x){tok=null;msg('Не получилось — проверь интернет и попробуй ещё раз')}
+ finally{b.disabled=false;b.textContent=label}
 });
 
 seg(false);render();

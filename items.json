@@ -1,1 +1,17 @@
-{"rate":3,"items":[]}
+{
+ "rate": 3,
+ "items": [
+  {
+   "id": "wmxvfqb7c",
+   "name": "Fugazzi Nocologne",
+   "price": 555,
+   "cur": "BYN",
+   "cat": "Красота",
+   "link": "https://vanille.by/fugazzi-nocologne?srsltid=AYCX9vJaXlJjFWelcaDS_oDUJ5VH2Il91Dq0HvU4G6Kd1UtPY14FmnbD",
+   "imgPath": "images/wmxvfqa7r-mxvfqa7s.jpg",
+   "bg": 0,
+   "order": 1797746300472,
+   "got": false
+  }
+ ]
+}

@@ -98,8 +98,10 @@ transition:transform .6s var(--out),box-shadow .4s var(--out),opacity .3s var(--
 @keyframes sw{0%{opacity:0;filter:blur(4px);transform:translateY(5px)}}
 
 /* одометр */
-.od{display:inline-flex}
-.dg{display:inline-block;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:bottom}
+/* все части числа — цифры-барабаны, пробел и валюта — в одинаковых строках 1.2em, чтобы стояли на одной линии */
+.od{display:inline-flex;align-items:flex-start;vertical-align:bottom;line-height:1.2em}
+.od>span{display:block;height:1.2em;line-height:1.2em;white-space:pre}
+.dg{overflow:hidden}
 .cl{display:flex;flex-direction:column;transition:transform .7s var(--out)}
 .cl span{height:1.2em}
 
